@@ -168,7 +168,8 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
     <p class="hint" id="libHint"></p>
     <div class="two">
       <div><label class="f" for="gHours">Horas de historia</label>
-        <input type="number" id="gHours" min="0" step="any" inputmode="decimal"></div>
+        <input type="number" id="gHours" min="0" step="any" inputmode="decimal">
+        <p class="hint" id="hrsHint"></p></div>
       <div><label class="f" for="gApp">AppID de Steam</label>
         <input type="number" id="gApp" min="0" step="1" inputmode="numeric"></div>
     </div>
@@ -312,6 +313,11 @@ const counts = (g) => {
 };
 const isDone = (g) => { const c = counts(g); return c.total > 0 && c.pend === 0; };
 const fmtH = (n) => n.toLocaleString('es', { maximumFractionDigits: 1 });
+// horas decimales → "2 h 36 min" (2.6 h = 2 h 36 min)
+function fmtT(n) {
+  const m = Math.round(n * 60), hh = Math.floor(m / 60), mm = m % 60;
+  return hh && mm ? `${hh} h ${mm} min` : hh ? `${hh} h` : `${mm} min`;
+}
 function remaining(g, c) {
   if (!g.hours || !c.total || !c.pend) return null;
   return Math.max(0.5, Math.round((g.hours * c.pend / c.total) * 2) / 2);
@@ -534,7 +540,7 @@ function renderHome() {
       coverBox(g), bar(g),
       h('h2', {}, g.name),
       h('p', { class: 'num' }, done ? 'Terminado ' + fmtDate(g.completedAt || Date.now())
-        : !c.total ? 'Sin misiones' : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total}` + (rem ? `, ~${fmtH(rem)} h` : '')]),
+        : !c.total ? 'Sin misiones' : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total}` + (rem ? `, ~${fmtT(rem)}` : '')]),
       nx && c.done ? h('p', { class: 'nx' }, 'Sigue: ' + nx.it.t) : null));
   }
   app.replaceChildren(
@@ -543,7 +549,7 @@ function renderHome() {
       h('button', { class: 'link', onclick: () => openData() }, 'Ajustes'),
       h('button', { class: 'solid', onclick: () => openGame(null) }, 'Agregar juego')),
     h('div', { class: 'tabs', role: 'tablist' }, tab('play', 'Jugando', state.games.length - nDone, play), tab('done', 'Completados', nDone, !play)),
-    h('p', { class: 'sum num' }, `${dn} de ${all} misiones hechas` + (hrs >= 0.5 ? `, unas ${fmtH(Math.round(hrs * 2) / 2)} h de historia jugadas.` : '.')),
+    h('p', { class: 'sum num' }, `${dn} de ${all} misiones hechas` + (hrs >= 0.5 ? `, unas ${fmtT(Math.round(hrs * 2) / 2)} de historia jugadas.` : '.')),
     shelf);
 }
 
@@ -552,9 +558,9 @@ let combo = 0, comboAt = 0;
 function heroInfo(g, o) {
   o = o || {};
   const c = counts(g), rem = remaining(g, c), done = isDone(g);
-  const line = done ? [h('b', {}, `${c.total} de ${c.total}`), g.hours ? `, unas ${fmtH(g.hours)} h de historia` : '']
+  const line = done ? [h('b', {}, `${c.total} de ${c.total}`), g.hours ? `, unas ${fmtT(g.hours)} de historia` : '']
     : !c.total ? 'Sin misiones todavía. Toca Editar para cargarlas.'
-    : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total} misiones`, rem ? h('br') : null, rem ? (c.done ? `Quedan unas ${fmtH(rem)} h de las ${fmtH(g.hours)} h de historia` : `Unas ${fmtH(g.hours)} h de historia`) : ''];
+    : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total} misiones`, rem ? h('br') : null, rem ? (c.done ? `Quedan unas ${fmtT(rem)} de las ${fmtT(g.hours)} de historia` : `Unas ${fmtT(g.hours)} de historia`) : ''];
   return h('div', { class: 'info' },
     h('h2', {}, g.name),
     h('div', { class: 'left num' }, line, o.combo > 1 ? h('span', { class: 'combo go' }, '×' + o.combo) : null),
@@ -721,7 +727,7 @@ function openGame(g) {
   $('#gApp').value = g && g.appid ? g.appid : '';
   $('#gMis').value = g ? serialize(g) : '';
   $('#sug').replaceChildren();
-  updatePreview(); libHint(); loadLib();
+  updatePreview(); libHint(); loadLib(); hrsHint();
   $('#dGame').showModal();
 }
 $('#gCancel').onclick = () => $('#dGame').close();
@@ -733,12 +739,15 @@ $('#gName').addEventListener('input', () => {
     box.append(h('button', { type: 'button', onclick: () => {
       $('#gName').value = x.n;
       if (x.d) $('#gHours').value = x.d;
+      hrsHint();
       $('#gApp').value = x.a || '';
       box.replaceChildren(); updatePreview(); sfx.pop();
-    } }, h('span', {}, x.n), h('small', { class: 'num' }, x.d ? `${fmtH(x.d)} h` : '')));
+    } }, h('span', {}, x.n), h('small', { class: 'num' }, x.d ? fmtT(x.d) : '')));
   }
 });
 $('#gApp').addEventListener('input', updatePreview);
+function hrsHint() { const v = parseFloat($('#gHours').value); $('#hrsHint').textContent = v > 0 ? '= ' + fmtT(v) : 'En horas: 2.5 = 2 h 30 min'; }
+$('#gHours').addEventListener('input', hrsHint);
 $('#gUp').onclick = () => $('#gFile').click();
 $('#gFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = '';
@@ -748,7 +757,7 @@ $('#gFile').onchange = async (e) => {
 $('#gUpClr').onclick = () => { formCover = null; updatePreview(); };
 $('#gAsk').onclick = () => {
   const name = $('#gName').value.trim() || '(nombre del juego)', hrs = parseFloat($('#gHours').value);
-  copyText(`Arma el checklist de misiones de "${name}"${hrs > 0 ? ` (unas ${fmtH(hrs)} h de historia)` : ''} para mi seguimiento. ` +
+  copyText(`Arma el checklist de misiones de "${name}"${hrs > 0 ? ` (unas ${fmtT(hrs)} de historia)` : ''} para mi seguimiento. ` +
     'Formato: una misión por línea, y cada sección con una línea que empiece con # (por ejemplo "# Acto 1"). ' +
     'Solo historia principal y jefes. Sin spoilers. Respóndeme solo con la lista, lista para pegar.', 'Pedido copiado. Pégalo en el chat con Claude.');
 };
