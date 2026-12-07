@@ -222,7 +222,7 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
   </div>
   <p class="hint">Reemplaza los juegos con el mismo id y agrega los nuevos. No borra los demás.</p>
   <div class="btns">
-    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 19:30</span>
+    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 20:00</span>
     <button class="link red" id="xReset" style="">Volver al demo</button>
     <button class="ghost" id="dClose">Cerrar</button>
   </div>
@@ -826,7 +826,7 @@ function cleanGame(x) {
     id: typeof x.id === 'string' && x.id ? x.id : uid(), name: x.name.slice(0, 80), hours: hrs > 0 ? hrs : null,
     appid: app > 0 ? app : null, cover: typeof x.cover === 'string' && /^data:image\//.test(x.cover) ? x.cover : null,
     completedAt: Number(x.completedAt) || null, runs: Number(x.runs) || 0, touched: Number(x.touched) || 0, sections,
-    libId: typeof x.libId === 'string' ? x.libId : undefined, paused: !!x.paused
+    libId: typeof x.libId === 'string' ? x.libId : undefined, paused: !!x.paused, cat: x.cat ? 1 : undefined
   };
 }
 $('#iGo').onclick = () => {
@@ -995,6 +995,13 @@ const EST_URL = 'https://kevmancillaph.github.io/KM-GameVault/data/estados.json'
 async function fromLibrary() {
   await loadLib();
   if (!LIB) return;
+  // misiones ya preparadas para tus juegos (misiones.json, por id de la Biblioteca)
+  let CAT = {};
+  try { const r = await fetch('misiones.json?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) CAT = await r.json(); } catch (e) {}
+  const fill = (g, id) => {
+    if (g.sections.length || g.cat || !CAT[id]) return false;
+    g.sections = parseMissions(CAT[id]); g.cat = 1; return true;
+  };
   const st = {};
   try {
     const r = await fetch(EST_URL + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1017,13 +1024,16 @@ async function fromLibrary() {
       if (x.i && g.libId !== x.i) { g.libId = x.i; changed = true; }
       const p = s === 'Pausa';
       if (!!g.paused !== p) { g.paused = p; changed = true; }
+      if (fill(g, x.i)) changed = true;
       continue;
     }
     if (s !== 'Jugando' && s !== 'Pausa') continue;
     const id = 'lib:' + x.i;
     if (state.deleted[id]) continue;
-    state.games.push({ id, libId: x.i, name: x.n, hours: x.d || null, appid: x.a || null, cover: null,
-      completedAt: null, runs: 0, touched: 0, paused: s === 'Pausa', sections: [] });
+    const ng = { id, libId: x.i, name: x.n, hours: x.d || null, appid: x.a || null, cover: null,
+      completedAt: null, runs: 0, touched: 0, paused: s === 'Pausa', sections: [] };
+    fill(ng, x.i);
+    state.games.push(ng);
     added++;
   }
   if (!added && !changed) return;
