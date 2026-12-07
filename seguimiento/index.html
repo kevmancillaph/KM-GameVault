@@ -197,7 +197,7 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
 <dialog id="dData">
   <h2>Ajustes</h2>
   <div class="set"><span>Sonido y vibración</span><button class="ghost" id="bMute"></button></div>
-  <div class="set"><span>Ocultar nombres de misiones futuras<br><small style="color:var(--dim)">Solo se ve la siguiente. Toca un nombre borroso para verlo.</small></span><button class="ghost" id="bSpoil"></button></div>
+  <div class="set"><span>Ocultar nombres de misiones futuras<br><small style="color:var(--dim)">Solo se ve la siguiente. Las misiones que adelantan la historia siempre salen borrosas. Toca un nombre borroso para verlo.</small></span><button class="ghost" id="bSpoil"></button></div>
   <label class="f">Sincronizar celular y PC</label>
   <div id="syncOff">
     <p class="hint" style="margin:0 0 8px">Guarda tu avance en un Gist privado de tu GitHub. Crea un token clásico con solo el permiso <b>gist</b> en github.com/settings/tokens y pégalo aquí. Queda guardado solo en este navegador. Haz lo mismo en el otro dispositivo.</p>
@@ -222,7 +222,7 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
   </div>
   <p class="hint">Reemplaza los juegos con el mismo id y agrega los nuevos. No borra los demás.</p>
   <div class="btns">
-    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 20:00</span>
+    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 20:15</span>
     <button class="link red" id="xReset" style="">Volver al demo</button>
     <button class="ghost" id="dClose">Cerrar</button>
   </div>
@@ -475,7 +475,7 @@ function sectionsFromJSON(x) {
   if (!Array.isArray(arr)) return null;
   return arr.map((s) => ({
     name: String((s && s.name) || 'Misiones'),
-    items: (Array.isArray(s && s.items) ? s.items : []).map((i) => typeof i === 'string' ? { t: i.trim(), done: false } : Object.assign({ t: String((i && (i.t || i.name)) || '').trim(), done: !!(i && i.done) }, i && Number(i.at) ? { at: Number(i.at) } : {})).filter((i) => i.t)
+    items: (Array.isArray(s && s.items) ? s.items : []).map((i) => typeof i === 'string' ? { t: i.trim(), done: false } : Object.assign({ t: String((i && (i.t || i.name)) || '').trim(), done: !!(i && i.done) }, i && Number(i.at) ? { at: Number(i.at) } : {}, i && i.sp ? { sp: true } : {})).filter((i) => i.t)
   })).filter((s) => s.items.length);
 }
 function parseMissions(text, old) {
@@ -492,11 +492,14 @@ function parseMissions(text, old) {
     line = line.replace(/^(?:[-*•☐□]|\[[ xX]?\])\s+/, '').replace(/^\d+[.)]\s+/, '').trim();
     if (!line) continue;
     if (!cur) { cur = { name: 'Misiones', items: [] }; secs.push(cur); }
-    cur.items.push({ t: line, done: false });
+    // ! al inicio = spoiler: se muestra borroso hasta tocarlo o marcarlo
+    let sp = false;
+    if (line[0] === '!') { sp = true; line = line.slice(1).trim(); if (!line) continue; }
+    cur.items.push(sp ? { t: line, done: false, sp: true } : { t: line, done: false });
   }
   return restoreDone(secs.filter((s) => s.items.length), old);
 }
-const serialize = (g) => g.sections.map((s) => '# ' + s.name + '\n' + s.items.map((i) => i.t).join('\n')).join('\n\n');
+const serialize = (g) => g.sections.map((s) => '# ' + s.name + '\n' + s.items.map((i) => (i.sp ? '!' : '') + i.t).join('\n')).join('\n\n');
 
 
 
@@ -546,7 +549,7 @@ function renderHome() {
       h('h2', {}, g.name),
       h('p', { class: 'num' }, done ? 'Terminado ' + fmtDate(g.completedAt || Date.now())
         : !c.total ? (g.hours ? `Sin misiones, ~${fmtT(g.hours)}` : 'Sin misiones') : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total}` + (rem ? `, ~${fmtT(rem)}` : '')]),
-      nx && c.done ? h('p', { class: 'nx' }, 'Sigue: ' + nx.it.t) : null,
+      nx && c.done ? h('p', { class: 'nx' }, 'Sigue: ' + (nx.it.sp ? 'misión oculta (spoiler)' : nx.it.t)) : null,
       g.paused && !done ? h('p', { class: 'nx' }, 'En pausa') : null));
   }
   app.replaceChildren(
@@ -579,7 +582,7 @@ function markRows(g) {
     const it = row._it, isNext = nx && it === nx.it;
     row.classList.toggle('next', !!isNext);
     const t = row.querySelector('.t');
-    const hid = state.spoil && !it.done && !isNext && !row._shown;
+    const hid = !it.done && !row._shown && ((state.spoil && !isNext) || !!it.sp);
     t.classList.toggle('hid', hid);
     t.setAttribute('title', hid ? 'Toca para ver el nombre' : '');
   }
@@ -826,7 +829,7 @@ function cleanGame(x) {
     id: typeof x.id === 'string' && x.id ? x.id : uid(), name: x.name.slice(0, 80), hours: hrs > 0 ? hrs : null,
     appid: app > 0 ? app : null, cover: typeof x.cover === 'string' && /^data:image\//.test(x.cover) ? x.cover : null,
     completedAt: Number(x.completedAt) || null, runs: Number(x.runs) || 0, touched: Number(x.touched) || 0, sections,
-    libId: typeof x.libId === 'string' ? x.libId : undefined, paused: !!x.paused, cat: x.cat ? 1 : undefined
+    libId: typeof x.libId === 'string' ? x.libId : undefined, paused: !!x.paused, cat: Number(x.cat) || undefined
   };
 }
 $('#iGo').onclick = () => {
@@ -998,9 +1001,19 @@ async function fromLibrary() {
   // misiones ya preparadas para tus juegos (misiones.json, por id de la Biblioteca)
   let CAT = {};
   try { const r = await fetch('misiones.json?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) CAT = await r.json(); } catch (e) {}
+  const CATV = CAT.v || 1, LIST = CAT.games || CAT;
+  const DEMO_APPS = [2131640, 501590, 10150];
   const fill = (g, id) => {
-    if (g.sections.length || g.cat || !CAT[id]) return false;
-    g.sections = parseMissions(CAT[id]); g.cat = 1; return true;
+    if (!LIST[id] || (g.cat || 0) >= CATV) return false;
+    // solo se reemplaza lo que vino de aquí (o del demo); nunca una lista escrita por ti
+    if (g.sections.length && !g.cat && !DEMO_APPS.includes(g.appid)) return false;
+    const neu = parseMissions(LIST[id]);
+    const oldI = g.sections.flatMap((s) => s.items), newI = neu.flatMap((s) => s.items);
+    if (oldI.some((i) => i.done)) {
+      if (oldI.length !== newI.length) { g.cat = CATV; return true; }
+      newI.forEach((it, i) => { it.done = oldI[i].done; if (oldI[i].at) it.at = oldI[i].at; });
+    }
+    g.sections = neu; g.cat = CATV; return true;
   };
   const st = {};
   try {
