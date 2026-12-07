@@ -222,7 +222,7 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
   </div>
   <p class="hint">Reemplaza los juegos con el mismo id y agrega los nuevos. No borra los demás.</p>
   <div class="btns">
-    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 19:00</span>
+    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 19:30</span>
     <button class="link red" id="xReset" style="">Volver al demo</button>
     <button class="ghost" id="dClose">Cerrar</button>
   </div>
@@ -534,7 +534,7 @@ function renderHome() {
   for (const g of state.games) { const c = counts(g); all += c.total; dn += c.done; if (g.hours && c.total) hrs += g.hours * c.done / c.total; }
   const tab = (id, label, n, on) => h('button', { class: 'tab', role: 'tab', 'aria-selected': String(on), onclick: () => { state.tab = id; saveLocal(); render(); } }, label, h('span', { class: 'num' }, n));
   const games = state.games.filter((g) => isDone(g) !== play)
-    .sort(play ? (a, b) => (b.touched || 0) - (a.touched || 0) : (a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+    .sort(play ? (a, b) => (!!a.paused - !!b.paused) || (b.touched || 0) - (a.touched || 0) : (a, b) => (b.completedAt || 0) - (a.completedAt || 0));
   const shelf = h('div', { class: 'shelf' });
   if (!games.length) shelf.append(h('p', { class: 'empty' }, play
     ? 'No tienes juegos en curso. Toca Agregar juego para sumar uno.'
@@ -545,8 +545,9 @@ function renderHome() {
       coverBox(g), bar(g),
       h('h2', {}, g.name),
       h('p', { class: 'num' }, done ? 'Terminado ' + fmtDate(g.completedAt || Date.now())
-        : !c.total ? 'Sin misiones' : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total}` + (rem ? `, ~${fmtT(rem)}` : '')]),
-      nx && c.done ? h('p', { class: 'nx' }, 'Sigue: ' + nx.it.t) : null));
+        : !c.total ? (g.hours ? `Sin misiones, ~${fmtT(g.hours)}` : 'Sin misiones') : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total}` + (rem ? `, ~${fmtT(rem)}` : '')]),
+      nx && c.done ? h('p', { class: 'nx' }, 'Sigue: ' + nx.it.t) : null,
+      g.paused && !done ? h('p', { class: 'nx' }, 'En pausa') : null));
   }
   app.replaceChildren(
     h('div', { class: 'top' }, h('h1', {}, 'Mis partidas'),
@@ -564,7 +565,7 @@ function heroInfo(g, o) {
   o = o || {};
   const c = counts(g), rem = remaining(g, c), done = isDone(g);
   const line = done ? [h('b', {}, `${c.total} de ${c.total}`), g.hours ? `, unas ${fmtT(g.hours)} de historia` : '']
-    : !c.total ? 'Sin misiones todavía. Toca Editar para cargarlas.'
+    : !c.total ? (g.hours ? `Unas ${fmtT(g.hours)} de historia` : 'Sin misiones todavía')
     : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total} misiones`, rem ? h('br') : null, rem ? (c.done ? `Quedan unas ${fmtT(rem)} de las ${fmtT(g.hours)} de historia` : `Unas ${fmtT(g.hours)} de historia`) : ''];
   return h('div', { class: 'info' },
     h('h2', {}, g.name),
@@ -610,6 +611,12 @@ function renderDetail(g) {
     list.append(sec);
   });
   const c = counts(g);
+  if (!c.total) list.append(h('div', { class: 'sec' },
+    h('h3', {}, 'Misiones', h('span', {}, 'Ninguna todavía')),
+    h('p', { class: 'hint', style: 'margin:12px 0' }, 'Copia el pedido, pégalo en el chat con Claude y pega la lista que te devuelva en Cargar misiones.'),
+    h('div', { class: 'tools' },
+      h('button', { class: 'solid', onclick: () => openGame(g) }, 'Cargar misiones'),
+      h('button', { class: 'ghost', onclick: () => copyText(askText(g.name, g.hours), 'Pedido copiado. Pégalo en el chat con Claude.') }, 'Copiar pedido para Claude'))));
   const foot = h('div', { class: 'foot2' },
     done ? h('span', { class: 'when' }, 'Terminado el ' + fmtDate(g.completedAt || Date.now())) : null,
     done ? h('button', { class: 'solid', onclick: () => replay(g) }, 'Jugar de nuevo') : null,
@@ -697,7 +704,7 @@ async function loadLib() {
     const r = await fetch(LIB_URL, { cache: 'force-cache' });
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
-    LIB = (d.games || []).filter((x) => x && x.name).map((x) => ({ n: x.name, nn: norm(x.name), a: x.appid || 0, d: x.dur || 0 }));
+    LIB = (d.games || []).filter((x) => x && x.name).map((x) => ({ i: x.id, n: x.name, nn: norm(x.name), a: x.appid || 0, d: x.dur || 0 }));
     libState = 'ok';
   } catch (e) { libState = 'fail'; }
   libHint();
@@ -760,12 +767,10 @@ $('#gFile').onchange = async (e) => {
   try { formCover = await resizeImage(f); updatePreview(); } catch (err) { toast('Esa imagen no se pudo leer. Prueba con un JPG o PNG.'); }
 };
 $('#gUpClr').onclick = () => { formCover = null; updatePreview(); };
-$('#gAsk').onclick = () => {
-  const name = $('#gName').value.trim() || '(nombre del juego)', hrs = parseFloat($('#gHours').value);
-  copyText(`Arma el checklist de misiones de "${name}"${hrs > 0 ? ` (unas ${fmtT(hrs)} de historia)` : ''} para mi seguimiento. ` +
-    'Formato: una misión por línea, y cada sección con una línea que empiece con # (por ejemplo "# Acto 1"). ' +
-    'Solo historia principal y jefes. Sin spoilers. Respóndeme solo con la lista, lista para pegar.', 'Pedido copiado. Pégalo en el chat con Claude.');
-};
+const askText = (name, hrs) => `Arma el checklist de misiones de "${name}"${hrs > 0 ? ` (unas ${fmtT(hrs)} de historia)` : ''} para mi seguimiento. ` +
+  'Formato: una misión por línea, y cada sección con una línea que empiece con # (por ejemplo "# Acto 1"). ' +
+  'Solo historia principal y jefes. Sin spoilers. Respóndeme solo con la lista, lista para pegar.';
+$('#gAsk').onclick = () => copyText(askText($('#gName').value.trim() || '(nombre del juego)', parseFloat($('#gHours').value)), 'Pedido copiado. Pégalo en el chat con Claude.');
 async function copyText(txt, okMsg) {
   try { await navigator.clipboard.writeText(txt); toast(okMsg); }
   catch (e) {
@@ -820,7 +825,8 @@ function cleanGame(x) {
   return {
     id: typeof x.id === 'string' && x.id ? x.id : uid(), name: x.name.slice(0, 80), hours: hrs > 0 ? hrs : null,
     appid: app > 0 ? app : null, cover: typeof x.cover === 'string' && /^data:image\//.test(x.cover) ? x.cover : null,
-    completedAt: Number(x.completedAt) || null, runs: Number(x.runs) || 0, touched: Number(x.touched) || 0, sections
+    completedAt: Number(x.completedAt) || null, runs: Number(x.runs) || 0, touched: Number(x.touched) || 0, sections,
+    libId: typeof x.libId === 'string' ? x.libId : undefined, paused: !!x.paused
   };
 }
 $('#iGo').onclick = () => {
@@ -982,6 +988,51 @@ load();
 render();
 if (current()) scrollToNext();
 runSync(true);
+
+/* ---------- juegos En progreso / En pausa de la Biblioteca KM ---------- */
+// Lee los estados de la Biblioteca (mismo sitio): data/estados.json del repo y lo guardado en este navegador.
+const EST_URL = 'https://kevmancillaph.github.io/KM-GameVault/data/estados.json';
+async function fromLibrary() {
+  await loadLib();
+  if (!LIB) return;
+  const st = {};
+  try {
+    const r = await fetch(EST_URL + '?v=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) for (const [id, v] of Object.entries(await r.json())) st[id] = { s: v.s, t: v.t || 0 };
+  } catch (e) {}
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('kmdb:state/')) continue;
+      const id = k.slice(11), v = JSON.parse(localStorage.getItem(k)) || {};
+      if (!st[id] || (v._t || 0) >= st[id].t) st[id] = { s: v.status, t: v._t || 0 };
+    }
+  } catch (e) {}
+  let added = 0, changed = false;
+  for (const x of LIB) {
+    const s = st[x.i] && st[x.i].s;
+    const g = state.games.find((y) => (x.i && y.libId === x.i) || (x.a && y.appid === x.a) || norm(y.name) === x.nn);
+    if (g) {
+      if (!s) continue;
+      if (x.i && g.libId !== x.i) { g.libId = x.i; changed = true; }
+      const p = s === 'Pausa';
+      if (!!g.paused !== p) { g.paused = p; changed = true; }
+      continue;
+    }
+    if (s !== 'Jugando' && s !== 'Pausa') continue;
+    const id = 'lib:' + x.i;
+    if (state.deleted[id]) continue;
+    state.games.push({ id, libId: x.i, name: x.n, hours: x.d || null, appid: x.a || null, cover: null,
+      completedAt: null, runs: 0, touched: 0, paused: s === 'Pausa', sections: [] });
+    added++;
+  }
+  if (!added && !changed) return;
+  save();
+  if (!document.querySelector('dialog[open]')) { const g = current(); if (g) refreshDetail(g); else render(); }
+  if (added) toast(added === 1 ? 'Se agregó 1 juego de tu Biblioteca' : `Se agregaron ${added} juegos de tu Biblioteca`);
+}
+fromLibrary();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fromLibrary(); });
 })();
 </script>
 </body>
