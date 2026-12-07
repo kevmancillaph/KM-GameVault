@@ -368,7 +368,7 @@ const sfx = (() => {
 
 /* ---------- portadas: Steam → Wikipedia → portada tipográfica ---------- */
 const coverMem = new Map(), coverWait = new Map();
-const artKey = (g) => (g.appid || '') + '|' + g.name;
+const artKey = (g) => 'v2|' + (g.appid || '') + '|' + g.name;
 function tryImg(url) {
   return new Promise((res) => {
     const im = new Image();
@@ -394,10 +394,10 @@ async function wikiCover(name) {
       if (!r.ok) continue;
       const d = await r.json();
       const pages = Object.values((d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index);
-      for (const p of pages) {
-        const src = p.original && p.original.source;
-        if (src && /\.(jpe?g|png|webp)$/i.test(src)) { const ok = await tryImg(src); if (ok) return ok; }
-      }
+      // primero imágenes verticales (portadas); la URL trae parámetros, así que se revisa solo la ruta
+      const imgs = pages.map((p) => p.original).filter((o) => o && /\.(jpe?g|png|webp)$/i.test(new URL(o.source).pathname));
+      imgs.sort((a, b) => (b.height >= b.width * 1.05) - (a.height >= a.width * 1.05));
+      for (const o of imgs) { const ok = await tryImg(o.source); if (ok) return ok; }
     } catch (e) {}
   }
   return null;
@@ -411,10 +411,11 @@ function resolveCover(g) {
   const p = (async () => {
     let u = g.appid ? await firstImg(steamTall(g.appid)) : null;
     if (!u) u = await wikiCover(g.name);
-    if (!u && g.appid) u = await firstImg(steamWide(g.appid));
+    let wide = false;
+    if (!u && g.appid) { u = await firstImg(steamWide(g.appid)); wide = !!u; }
     coverMem.set(k, u); coverWait.delete(k);
     const gg = byId(g.id);
-    if (u && gg && artKey(gg) === k && !gg.cover) { gg.art = u; gg.artKey = k; saveLocal(); }
+    if (u && !wide && gg && artKey(gg) === k && !gg.cover) { gg.art = u; gg.artKey = k; saveLocal(); }
     return u;
   })();
   coverWait.set(k, p);
