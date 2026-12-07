@@ -539,6 +539,7 @@ function renderHome() {
   }
   app.replaceChildren(
     h('div', { class: 'top' }, h('h1', {}, 'Mis partidas'),
+      h('a', { class: 'link', href: '../', style: 'text-decoration:none;display:inline-flex;align-items:center' }, 'Biblioteca'),
       h('button', { class: 'link', onclick: () => openData() }, 'Ajustes'),
       h('button', { class: 'solid', onclick: () => openGame(null) }, 'Agregar juego')),
     h('div', { class: 'tabs', role: 'tablist' }, tab('play', 'Jugando', state.games.length - nDone, play), tab('done', 'Completados', nDone, !play)),
