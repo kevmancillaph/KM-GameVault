@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#20242c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mis partidas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --wall:#20242c;--shelf:#292e38;--line:#383e4a;--ink:#ece8e1;--dim:#959ba7;--gold:#e8b84a;
+  --cond:"Barlow Condensed","Arial Narrow",sans-serif;--text:Barlow,system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font:400 16px/1.45 var(--text);min-height:100vh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+main{max-width:1120px;margin:0 auto;padding:18px 16px 80px}
+.num{font-variant-numeric:tabular-nums}
+
+/* barra superior */
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.top h1{font:700 30px/1 var(--cond);margin:0;flex:1;letter-spacing:.2px}
+.link{background:none;border:0;padding:10px 4px;color:var(--dim);cursor:pointer;min-height:44px}
+.link:hover{color:var(--ink)}
+.solid{background:var(--ink);color:var(--wall);border:0;border-radius:6px;padding:10px 16px;font-weight:600;cursor:pointer;min-height:44px;white-space:nowrap}
+.solid:active{transform:translateY(1px)}
+
+/* pestañas */
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.tab{background:none;border:0;padding:10px 0;margin-bottom:-1px;border-bottom:2px solid transparent;font:600 21px/1 var(--cond);color:var(--dim);cursor:pointer;min-height:44px}
+.tab span{font-weight:500;margin-left:5px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.sum{color:var(--dim);font-size:14px;margin:10px 0 20px}
+
+/* estantería */
+.shelf{display:grid;align-items:start;grid-template-columns:repeat(2,1fr);gap:26px 16px}
+@media(min-width:620px){.shelf{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.shelf{grid-template-columns:repeat(5,1fr);gap:30px 20px}}
+.tile{all:unset;box-sizing:border-box;display:block;cursor:pointer;min-width:0}
+.tile:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:6px}
+.tile .box{transition:transform .15s}
+.tile:hover .box{transform:translateY(-3px)}
+.tile h2{font:600 19px/1.08 var(--cond);margin:10px 0 3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile p{margin:0;font-size:13.5px;color:var(--dim)}
+.tile p b{color:var(--ink);font-weight:600}
+.tile.done p{color:var(--gold)}
+.tile p.nx{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{grid-column:1/-1;color:var(--dim);padding:40px 0;max-width:46ch}
+
+/* caja / portada */
+.box{position:relative;container-type:inline-size;aspect-ratio:2/3;border-radius:5px;overflow:hidden;background:var(--shelf);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 14px 22px -14px rgba(0,0,0,.8)}
+.box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.box .gen{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:10% 9%;
+  background:hsl(var(--h) 28% 30%);border-left:6px solid hsl(var(--h) 30% 22%)}
+.box .gen b{font:700 min(var(--fs),calc(150cqw / var(--lw)))/.92 var(--cond);text-transform:uppercase;letter-spacing:.3px;color:#f3efe8;hyphens:none}
+.box .gen i{font-style:normal;font:500 max(9px,7cqw)/1 var(--text);color:rgba(243,239,232,.6);margin-bottom:auto}
+.done .box,.hero.done .box{box-shadow:0 0 0 2px var(--gold),0 14px 22px -14px rgba(0,0,0,.8)}
+
+/* barra segmentada */
+.bar{display:flex;gap:2px;height:5px;margin-top:10px}
+.bar i{flex:1;background:var(--line);border-radius:1px}
+.bar i.on{background:var(--ink)}
+.done .bar i.on{background:var(--gold)}
+.bar.cont{gap:0;background:var(--line);border-radius:2px;overflow:hidden}
+.bar.cont i{flex:none;background:var(--ink)}
+.done .bar.cont i{background:var(--gold)}
+
+/* ficha */
+.back{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 10px}
+.detail{display:grid;gap:22px}
+@media(min-width:900px){.detail{grid-template-columns:280px minmax(0,640px);gap:48px;align-items:start}.hero{position:sticky;top:20px}}
+.hero{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:end}
+@media(min-width:900px){.hero{grid-template-columns:1fr;align-items:start}}
+.hero .box{position:relative}
+.hero h2{font:700 34px/.98 var(--cond);margin:0 0 8px}
+@media(min-width:900px){.hero h2{font-size:40px;margin-top:4px}}
+.hero .left{font-size:15px;color:var(--dim)}
+.hero .left b{color:var(--ink);font-weight:600}
+.hero.done .left b{color:var(--gold)}
+.hero .bar{grid-column:1/-1;height:7px;margin-top:2px}
+@media(min-width:900px){.hero .bar{grid-column:auto}}
+.combo{color:var(--gold);font:700 18px/1 var(--cond);margin-left:8px;display:inline-block}
+.combo.go{animation:cb .3s}
+@keyframes cb{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+.stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-8deg);border:2px solid var(--gold);color:var(--gold);
+  background:rgba(32,36,44,.82);font:700 15px/1 var(--cond);padding:6px 8px;border-radius:3px;white-space:nowrap}
+@media(min-width:900px){.stamp{font-size:24px;padding:8px 14px}}
+.stamp.go{animation:stamp .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes stamp{0%{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(2.4)}100%{opacity:1}}
+
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sec{margin-bottom:8px}
+.sec h3{display:flex;justify-content:space-between;align-items:baseline;font:600 22px/1 var(--cond);margin:20px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sec h3 span{font:500 14px/1 var(--text);color:var(--dim)}
+.sec.full h3 span{color:var(--gold)}
+.sec.flash h3{animation:secf 1s}
+@keyframes secf{0%,40%{color:var(--gold)}}
+.row{display:grid;grid-template-columns:2.2ch 1fr 26px;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid rgba(56,62,74,.6);cursor:pointer;user-select:none}
+.row .n{color:var(--dim);font-size:13px;padding-top:2px;text-align:right}
+.row .t{overflow-wrap:anywhere}
+.row input{position:absolute;opacity:0;pointer-events:none}
+.ck{width:26px;height:26px;border:2px solid #5b6270;border-radius:5px;display:grid;place-items:center}
+.ck::after{content:"";width:7px;height:13px;border:solid var(--wall);border-width:0 3px 3px 0;transform:rotate(45deg) scale(0);margin-top:-3px}
+.row:hover .ck{border-color:var(--ink)}
+.row input:focus-visible~.ck{outline:2px solid var(--gold);outline-offset:2px}
+.row.on .t{color:var(--dim)}
+.row.on .ck{background:var(--ink);border-color:var(--ink)}
+.row.on .ck::after{transform:rotate(45deg) scale(1)}
+.row.just .ck{animation:pop .3s cubic-bezier(.3,1.7,.5,1)}
+.row.just .ck::after{transition:transform .15s}
+@keyframes pop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+.hide .row.on,.hide .sec.full{display:none}
+.row.next{background:linear-gradient(90deg,rgba(236,232,225,.07),transparent 70%);box-shadow:inset 3px 0 0 var(--ink)}
+.row.next .n{color:var(--ink);font-weight:600}
+.row .t.hid{filter:blur(6px);cursor:help;user-select:none}
+.foot2{display:flex;gap:4px;flex-wrap:wrap;margin-top:22px;align-items:center}
+.foot2 .when{color:var(--gold);font-size:14px;margin-right:auto}
+.red{color:#e88a7d}
+
+/* diálogos */
+dialog{background:var(--shelf);color:var(--ink);border:1px solid var(--line);border-radius:10px;width:min(560px,calc(100vw - 24px));padding:20px;max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(12,14,18,.7)}
+dialog h2{font:700 26px/1 var(--cond);margin:0 0 6px}
+label.f{display:block;font-size:14px;color:var(--dim);margin:14px 0 5px}
+input[type=text],input[type=number],textarea{width:100%;background:var(--wall);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px;font:inherit;font-size:16px}
+textarea{min-height:170px;resize:vertical;font-size:15px;line-height:1.5}
+.hint{color:var(--dim);font-size:13.5px;margin:6px 0 0}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.ghost{background:none;border:1px solid var(--line);border-radius:6px;padding:10px 14px;cursor:pointer;min-height:44px}
+.ghost:hover{border-color:var(--dim)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sug{display:grid;margin-top:4px}
+.sug button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 2px;border-bottom:1px solid var(--line);font-size:15px;display:flex;justify-content:space-between;gap:12px}
+.sug button:hover,.sug button:focus-visible{color:var(--gold)}
+.sug small{color:var(--dim);white-space:nowrap}
+.pick{display:grid;grid-template-columns:70px 1fr;gap:14px;align-items:center;margin-top:4px}
+.set{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:14px;align-items:center;max-width:calc(100vw - 24px);background:var(--ink);color:var(--wall);font-weight:500;padding:8px 8px 8px 16px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+#toast.on{opacity:1;pointer-events:auto}
+#toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#toast .undo{background:none;border:0;color:var(--wall);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:8px;cursor:pointer;min-height:40px;flex:none}
+#toast:not(:has(.undo)){padding-right:16px}
+.sync-st{font-size:14px;color:var(--dim);margin:8px 0 0}
+.sync-st.err{color:#e88a7d}
+input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px;font:inherit;font-size:16px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<dialog id="dGame">
+  <form method="dialog" id="fGame">
+    <h2 id="dGameTitle">Agregar juego</h2>
+    <label class="f" for="gName">Nombre</label>
+    <input type="text" id="gName" required maxlength="80" autocomplete="off">
+    <div class="sug" id="sug"></div>
+    <p class="hint" id="libHint"></p>
+    <div class="two">
+      <div><label class="f" for="gHours">Horas de historia</label>
+        <input type="number" id="gHours" min="0" step="0.5" inputmode="decimal"></div>
+      <div><label class="f" for="gApp">AppID de Steam</label>
+        <input type="number" id="gApp" min="0" step="1" inputmode="numeric"></div>
+    </div>
+    <label class="f">Portada</label>
+    <div class="pick">
+      <div class="box" id="gPrev"></div>
+      <div>
+        <p class="hint" style="margin:0 0 8px">Se busca sola en Steam y Wikipedia. Si no aparece, se arma con el título.</p>
+        <button type="button" class="ghost" id="gUp">Usar mi imagen</button>
+        <button type="button" class="link" id="gUpClr" hidden>Volver a la automática</button>
+        <input type="file" id="gFile" accept="image/*" hidden>
+      </div>
+    </div>
+    <label class="f" for="gMis">Misiones</label>
+    <textarea id="gMis" placeholder="# Acto 1&#10;Prólogo&#10;Capítulo 1&#10;# Acto 2&#10;Capítulo 2"></textarea>
+    <p class="hint">Una misión por línea. Una línea con # empieza una sección. También acepta JSON. Lo marcado se conserva al editar.</p>
+    <div class="btns">
+      <button type="button" class="link" id="gAsk" style="margin-right:auto">Copiar pedido para Claude</button>
+      <button type="button" class="ghost" id="gCancel">Cancelar</button>
+      <button type="submit" class="solid">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dData">
+  <h2>Ajustes</h2>
+  <div class="set"><span>Sonido y vibración</span><button class="ghost" id="bMute"></button></div>
+  <div class="set"><span>Ocultar nombres de misiones futuras<br><small style="color:var(--dim)">Solo se ve la siguiente. Toca un nombre borroso para verlo.</small></span><button class="ghost" id="bSpoil"></button></div>
+  <label class="f">Sincronizar celular y PC</label>
+  <div id="syncOff">
+    <p class="hint" style="margin:0 0 8px">Guarda tu avance en un Gist privado de tu GitHub. Crea un token clásico con solo el permiso <b>gist</b> en github.com/settings/tokens y pégalo aquí. Queda guardado solo en este navegador. Haz lo mismo en el otro dispositivo.</p>
+    <input type="password" id="sToken" autocomplete="off" placeholder="ghp_…">
+    <div class="btns" style="margin-top:8px"><button class="solid" id="sGo">Conectar</button></div>
+  </div>
+  <div id="syncOn" hidden>
+    <div class="btns" style="justify-content:flex-start;margin-top:0"><button class="ghost" id="sNow">Sincronizar ahora</button><button class="link red" id="sOff">Desconectar</button></div>
+  </div>
+  <p class="sync-st" id="sSt" role="status"></p>
+  <label class="f">Respaldo</label>
+  <p class="hint" style="margin:0 0 10px">Los datos viven en este navegador. Para pasarlos del celular a la PC, exporta aquí e importa allá.</p>
+  <div class="btns" style="justify-content:flex-start;margin-top:0">
+    <button class="ghost" id="xFile">Exportar archivo</button>
+    <button class="ghost" id="xCopy">Copiar JSON</button>
+  </div>
+  <label class="f" for="iText">Importar: pega el JSON o elige el archivo</label>
+  <textarea id="iText" style="min-height:100px" placeholder='{"games":[...]}'></textarea>
+  <div class="btns" style="justify-content:space-between;margin-top:8px">
+    <input type="file" id="iFile" accept="application/json,.json" style="max-width:60%">
+    <button class="solid" id="iGo">Importar</button>
+  </div>
+  <p class="hint">Reemplaza los juegos con el mismo id y agrega los nuevos. No borra los demás.</p>
+  <div class="btns">
+    <button class="link red" id="xReset" style="margin-right:auto">Volver al demo</button>
+    <button class="ghost" id="dClose">Cerrar</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+const KEY = 'km-seguimiento-v2';
+const LIB_URL = 'https://kevmancillaph.github.io/KM-GameVault/library.json';
+const $ = (s) => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v;
+    else if (k === 'checked') e.checked = !!v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+
+/* ---------- datos demo ---------- */
+// Horas: Main Story de la Biblioteca KM (MGS2, Bulletstorm, Prototype). Uncharted: HowLongToBeat aprox.
+function demo() {
+  const g = (name, hours, appid, secs) => ({
+    id: uid(), name, hours, appid, cover: null, completedAt: null, runs: 0, touched: 0,
+    sections: secs.map(([n, items]) => ({ name: n, items: items.map((t) => ({ t, done: false })) }))
+  });
+  const bs = [['Prólogo', ['On the Road to Hell']],
+    ['Acto 1', ['Just Like the Old Days', 'Last Train from Explosion Town', "Whatever It Is, It's Pissed"]],
+    ['Acto 2', ['Damsel in Distress', 'Worst Family Fun Vacation Ever']],
+    ['Acto 3', ['One Sniper Means a Dozen', 'A Dam Fine Mess']],
+    ['Acto 4', ['The Only Way Through', 'Maneaters Prefer Tight Spots', "Itchin' to Crumble"]],
+    ['Acto 5', ['Crash Resistant', 'How Do We Solve That?', "I See We're All a Bit Upset"]],
+    ['Acto 6', ["Daddy'll Get You Out", "Bad Trouble a Knockin'", "Ponderin' Them Bodies"]],
+    ['Acto 7', ['That Thing Is Leaving Without Us', "I Don't Hold You Accountable"]]];
+  return [
+    g('Metal Gear Solid 2: Sons of Liberty', 15, 2131640, [
+      ['Tanker', ['Cubierta superior: llegar al puente', 'Bajo cubierta: llegar a las bodegas', 'Bodegas: fotografiar el nuevo Metal Gear']],
+      ['Plant', ['Struts A y B: infiltrarse en Big Shell', 'Shell 1: desactivar las bombas', 'Shell 1: encontrar a Ames', 'Shell 2: rescatar al Presidente', 'Shell 2 Core: rescatar a Emma', 'Arsenal Gear y Nueva York: eliminar a Solidus']],
+      ['Jefes', ['Olga Gurlukovich', 'Fortune', 'Fatman', 'Harrier', 'Vamp', 'Metal Gear RAY', 'Solidus Snake']]
+    ]),
+    g('Bulletstorm: Full Clip Edition', 8, 501590, bs),
+    g('Prototype', 11, 10150, [['Misiones principales', [
+      'Memory in Death', 'Unexpected Family', 'Past and Present', 'Behind The Glass', 'The Wheels of Chance', 'A New Order', 'Open Conspiracy',
+      'In The Web', 'The Altered World', 'Errand Boy', 'Confessions', 'Under The Knife', 'The Stolen Body', 'Biological Imperative',
+      'The Door in The Wall', 'First and Last Things', 'The First Monster', 'Making The Future', 'Children of Blacklight', 'Men Like Gods',
+      'A Dream of Armageddon', 'The Word Set Free', 'Things to Come', 'On Instinct', 'Shock and Awe', 'The Last Man', 'Two Tickets', 'One Thousand Suns'
+    ]]]),
+    g("Uncharted: Drake's Fortune", 8.5, null, [['Capítulos', [
+      '1 · Ambushed', '2 · The Search for El Dorado', '3 · A Surprising Find', '4 · Plane-wrecked', '5 · The Fortress', '6 · Unlocking the Past',
+      '7 · Out of the Frying Pan', '8 · The Drowned City', '9 · To the Tower', '10 · The Customs House', '11 · Trapped', '12 · Heading Upriver',
+      '13 · Sanctuary', '14 · Going Underground', '15 · On the Trail of the Treasure', '16 · The Treasure Vault', '17 · The Heart of the Vault',
+      '18 · The Bunker', '19 · Unwelcome Guests', '20 · Race to the Rescue', '21 · Gold and Bones', '22 · Showdown'
+    ]]])
+  ];
+}
+
+
+
+/* ---------- estado ---------- */
+let state = { games: [], hide: false, tab: 'play', mute: false, spoil: false, deleted: {} };
+let mem = null;
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { raw = mem; }
+  try {
+    const s = JSON.parse(raw);
+    if (s && Array.isArray(s.games)) { state = Object.assign({ hide: false, tab: 'play', mute: false, spoil: false, deleted: {} }, s); delete state.open; return; }
+  } catch (e) {}
+  state = { games: demo(), hide: false, tab: 'play', mute: false, spoil: false, deleted: {} };
+  saveLocal();
+}
+function saveLocal() {
+  const raw = JSON.stringify(state);
+  try { localStorage.setItem(KEY, raw); } catch (e) { mem = raw; }
+}
+// guardar un cambio real de datos: también avisa a la sincronización
+function save() { saveLocal(); if (window.syncSoon) window.syncSoon(); }
+const counts = (g) => {
+  let total = 0, done = 0;
+  for (const s of g.sections) for (const it of s.items) { total++; if (it.done) done++; }
+  return { total, done, pend: total - done };
+};
+const isDone = (g) => { const c = counts(g); return c.total > 0 && c.pend === 0; };
+const fmtH = (n) => n.toLocaleString('es', { maximumFractionDigits: 1 });
+function remaining(g, c) {
+  if (!g.hours || !c.total || !c.pend) return null;
+  return Math.max(0.5, Math.round((g.hours * c.pend / c.total) * 2) / 2);
+}
+const hue = (name) => { let x = 0; for (const c of name) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
+const fmtDate = (t) => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+const byId = (id) => state.games.find((g) => g.id === id);
+
+/* ---------- sonido (WebAudio, sin archivos) ---------- */
+const sfx = (() => {
+  let ctx = null;
+  const ac = () => {
+    if (state.mute) return null;
+    if (!ctx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      try { ctx = new C(); } catch (e) { return null; }
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  function tone(c, f, t, d, o) {
+    o = o || {};
+    const t0 = c.currentTime + t, osc = c.createOscillator(), v = c.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t0);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + d);
+    v.gain.setValueAtTime(0.0001, t0);
+    v.gain.exponentialRampToValueAtTime(o.g || 0.18, t0 + 0.006);
+    v.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    osc.connect(v); v.connect(c.destination);
+    osc.start(t0); osc.stop(t0 + d + 0.03);
+  }
+  const PENT = [0, 2, 4, 7, 9];
+  const nf = (s) => 523.25 * Math.pow(2, (Math.floor(s / 5) * 12 + PENT[s % 5]) / 12);
+  const vib = (p) => { try { if (!state.mute && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+  return {
+    check(n) { const c = ac(); if (!c) return; const f = nf(Math.min(n - 1, 9)); tone(c, f, 0, 0.17, { type: 'triangle', g: 0.2 }); tone(c, f * 2, 0, 0.1, { g: 0.05 }); vib(8); },
+    uncheck() { const c = ac(); if (!c) return; tone(c, 300, 0, 0.12, { type: 'triangle', g: 0.1, to: 190 }); },
+    section() { const c = ac(); if (!c) return; [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, f, i * 0.075, 0.22, { type: 'triangle', g: 0.17 })); vib([12, 30, 12]); },
+    game() {
+      const c = ac(); if (!c) return;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(c, f, i * 0.09, 0.3, { type: 'triangle', g: 0.2 }));
+      [1046.5, 1318.5, 1568].forEach((f) => tone(c, f, 0.5, 0.9, { g: 0.12 }));
+      [2093, 2637, 3136, 2349].forEach((f, i) => tone(c, f, 0.55 + i * 0.1, 0.25, { g: 0.04 }));
+      vib([30, 40, 30, 40, 90]);
+    },
+    add() { const c = ac(); if (!c) return; tone(c, 320, 0, 0.2, { type: 'sine', g: 0.16, to: 760 }); tone(c, 960, 0.12, 0.12, { type: 'triangle', g: 0.08 }); },
+    pop() { const c = ac(); if (!c) return; tone(c, 880, 0, 0.05, { g: 0.05 }); }
+  };
+})();
+
+
+
+/* ---------- portadas: Steam → Wikipedia → portada tipográfica ---------- */
+const coverMem = new Map(), coverWait = new Map();
+const artKey = (g) => (g.appid || '') + '|' + g.name;
+function tryImg(url) {
+  return new Promise((res) => {
+    const im = new Image();
+    im.referrerPolicy = 'no-referrer';
+    im.onload = () => res(im.naturalWidth > 8 ? url : null);
+    im.onerror = () => res(null);
+    im.src = url;
+  });
+}
+async function firstImg(urls) { for (const u of urls) { const ok = await tryImg(u); if (ok) return ok; } return null; }
+const steamTall = (id) => [
+  `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`,
+  `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`
+];
+const steamWide = (id) => [`https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`];
+async function wikiCover(name) {
+  const q = name.replace(/[™®©]/g, '').replace(/\s*[-–:]\s*(full clip|master collection|definitive|remastered|game of the year|goty|complete)\b.*$/i, '').trim();
+  for (const lang of ['en', 'es']) {
+    try {
+      const u = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=0&gsrlimit=4` +
+        `&gsrsearch=${encodeURIComponent(q + (lang === 'en' ? ' video game' : ' videojuego'))}&prop=pageimages&piprop=original&pilicense=any`;
+      const r = await fetch(u);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const pages = Object.values((d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index);
+      for (const p of pages) {
+        const src = p.original && p.original.source;
+        if (src && /\.(jpe?g|png|webp)$/i.test(src)) { const ok = await tryImg(src); if (ok) return ok; }
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+function resolveCover(g) {
+  if (g.cover) return Promise.resolve(g.cover);
+  const k = artKey(g);
+  if (g.art && g.artKey === k) return Promise.resolve(g.art);
+  if (coverMem.has(k)) return Promise.resolve(coverMem.get(k));
+  if (coverWait.has(k)) return coverWait.get(k);
+  const p = (async () => {
+    let u = g.appid ? await firstImg(steamTall(g.appid)) : null;
+    if (!u) u = await wikiCover(g.name);
+    if (!u && g.appid) u = await firstImg(steamWide(g.appid));
+    coverMem.set(k, u); coverWait.delete(k);
+    const gg = byId(g.id);
+    if (u && gg && artKey(gg) === k && !gg.cover) { gg.art = u; gg.artKey = k; saveLocal(); }
+    return u;
+  })();
+  coverWait.set(k, p);
+  return p;
+}
+function genCover(name) {
+  const len = name.length, lw = Math.max(4, ...name.split(/\s+/).map((w) => w.length));
+  const fs = len < 12 ? 19 : len < 22 ? 15 : len < 36 ? 12.5 : 10.5;
+  return h('div', { class: 'gen', style: `--h:${hue(name)};--fs:${fs}cqw;--lw:${lw}` }, h('b', {}, name));
+}
+function coverBox(g, extra) {
+  const box = h('div', { class: 'box', style: `--h:${hue(g.name)}` }, genCover(g.name), extra);
+  resolveCover(g).then((u) => {
+    if (!u) return;
+    const im = h('img', { alt: '', referrerpolicy: 'no-referrer', decoding: 'async' });
+    im.onerror = () => im.remove();
+    im.src = u;
+    box.insertBefore(im, box.children[1] || null);
+  });
+  return box;
+}
+function resizeImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const W = 360, sc = Math.min(1, W / im.width), cv = document.createElement('canvas');
+      cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.82));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    im.src = url;
+  });
+}
+
+/* ---------- misiones: texto o JSON ---------- */
+function restoreDone(secs, old) {
+  if (!old) return secs;
+  const byKey = new Set(), byText = new Set();
+  for (const s of old.sections) for (const it of s.items) if (it.done) { byKey.add(s.name + '|' + it.t); byText.add(it.t); }
+  for (const s of secs) for (const it of s.items) if (!it.done) it.done = byKey.has(s.name + '|' + it.t) || byText.has(it.t);
+  return secs;
+}
+function sectionsFromJSON(x) {
+  const arr = Array.isArray(x) ? x : x && Array.isArray(x.sections) ? x.sections : x && Array.isArray(x.games) && x.games[0] ? x.games[0].sections : null;
+  if (!Array.isArray(arr)) return null;
+  return arr.map((s) => ({
+    name: String((s && s.name) || 'Misiones'),
+    items: (Array.isArray(s && s.items) ? s.items : []).map((i) => typeof i === 'string' ? { t: i.trim(), done: false } : Object.assign({ t: String((i && (i.t || i.name)) || '').trim(), done: !!(i && i.done) }, i && Number(i.at) ? { at: Number(i.at) } : {})).filter((i) => i.t)
+  })).filter((s) => s.items.length);
+}
+function parseMissions(text, old) {
+  const t = text.trim();
+  if (t[0] === '{' || t[0] === '[') {
+    try { const s = sectionsFromJSON(JSON.parse(t)); if (s) return restoreDone(s, old); } catch (e) {}
+  }
+  const secs = [];
+  let cur = null;
+  for (let line of text.split(/\r?\n/)) {
+    line = line.trim();
+    if (!line) continue;
+    if (line.startsWith('#')) { cur = { name: line.replace(/^#+\s*/, '').trim() || 'Misiones', items: [] }; secs.push(cur); continue; }
+    line = line.replace(/^(?:[-*•☐□]|\[[ xX]?\])\s+/, '').replace(/^\d+[.)]\s+/, '').trim();
+    if (!line) continue;
+    if (!cur) { cur = { name: 'Misiones', items: [] }; secs.push(cur); }
+    cur.items.push({ t: line, done: false });
+  }
+  return restoreDone(secs.filter((s) => s.items.length), old);
+}
+const serialize = (g) => g.sections.map((s) => '# ' + s.name + '\n' + s.items.map((i) => i.t).join('\n')).join('\n\n');
+
+
+
+/* ---------- piezas ---------- */
+function bar(g) {
+  const c = counts(g);
+  if (c.total > 40) {
+    const b = h('div', { class: 'bar cont' }, h('i'));
+    b.firstChild.style.width = (c.total ? (c.done / c.total) * 100 : 0) + '%';
+    return b;
+  }
+  const b = h('div', { class: 'bar', 'aria-hidden': 'true' });
+  for (let i = 0; i < c.total; i++) b.append(h('i', { class: i < c.done ? 'on' : '' }));
+  return b;
+}
+function toast(msg, action) {
+  const t = $('#toast');
+  t.replaceChildren(h('span', {}, msg));
+  if (action) t.append(h('button', { class: 'undo', onclick: () => { t.classList.remove('on'); action.fn(); } }, action.label));
+  t.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), action ? 5000 : 2400);
+}
+function nextItem(g) {
+  let n = 0;
+  for (const s of g.sections) for (const it of s.items) { n++; if (!it.done) return { s, it, n }; }
+  return null;
+}
+
+/* ---------- inicio: estantería ---------- */
+function renderHome() {
+  const app = $('#app');
+  const play = state.tab === 'play';
+  const nDone = state.games.filter(isDone).length;
+  let all = 0, dn = 0, hrs = 0;
+  for (const g of state.games) { const c = counts(g); all += c.total; dn += c.done; if (g.hours && c.total) hrs += g.hours * c.done / c.total; }
+  const tab = (id, label, n, on) => h('button', { class: 'tab', role: 'tab', 'aria-selected': String(on), onclick: () => { state.tab = id; saveLocal(); render(); } }, label, h('span', { class: 'num' }, n));
+  const games = state.games.filter((g) => isDone(g) !== play)
+    .sort(play ? (a, b) => (b.touched || 0) - (a.touched || 0) : (a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+  const shelf = h('div', { class: 'shelf' });
+  if (!games.length) shelf.append(h('p', { class: 'empty' }, play
+    ? 'No tienes juegos en curso. Toca Agregar juego para sumar uno.'
+    : 'Cuando marques la última misión de un juego, aparece aquí con la fecha en que lo terminaste.'));
+  for (const g of games) {
+    const c = counts(g), rem = remaining(g, c), done = isDone(g), nx = nextItem(g);
+    shelf.append(h('button', { class: 'tile' + (done ? ' done' : ''), onclick: () => go(g.id) },
+      coverBox(g), bar(g),
+      h('h2', {}, g.name),
+      h('p', { class: 'num' }, done ? 'Terminado ' + fmtDate(g.completedAt || Date.now())
+        : !c.total ? 'Sin misiones' : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total}` + (rem ? `, ~${fmtH(rem)} h` : '')]),
+      nx && c.done ? h('p', { class: 'nx' }, 'Sigue: ' + nx.it.t) : null));
+  }
+  app.replaceChildren(
+    h('div', { class: 'top' }, h('h1', {}, 'Mis partidas'),
+      h('button', { class: 'link', onclick: () => openData() }, 'Ajustes'),
+      h('button', { class: 'solid', onclick: () => openGame(null) }, 'Agregar juego')),
+    h('div', { class: 'tabs', role: 'tablist' }, tab('play', 'Jugando', state.games.length - nDone, play), tab('done', 'Completados', nDone, !play)),
+    h('p', { class: 'sum num' }, `${dn} de ${all} misiones hechas` + (hrs >= 0.5 ? `, unas ${fmtH(Math.round(hrs * 2) / 2)} h de historia jugadas.` : '.')),
+    shelf);
+}
+
+/* ---------- ficha del juego ---------- */
+let combo = 0, comboAt = 0;
+function heroInfo(g, o) {
+  o = o || {};
+  const c = counts(g), rem = remaining(g, c), done = isDone(g);
+  const line = done ? [h('b', {}, `${c.total} de ${c.total}`), g.hours ? `, unas ${fmtH(g.hours)} h de historia` : '']
+    : !c.total ? 'Sin misiones todavía. Toca Editar para cargarlas.'
+    : [h('b', {}, `Faltan ${c.pend}`), ` de ${c.total} misiones`, rem ? h('br') : null, rem ? (c.done ? `Quedan unas ${fmtH(rem)} h de las ${fmtH(g.hours)} h de historia` : `Unas ${fmtH(g.hours)} h de historia`) : ''];
+  return h('div', { class: 'info' },
+    h('h2', {}, g.name),
+    h('div', { class: 'left num' }, line, o.combo > 1 ? h('span', { class: 'combo go' }, '×' + o.combo) : null),
+    g.runs ? h('div', { class: 'left', style: 'margin-top:4px' }, `Vuelta ${g.runs + 1}`) : null);
+}
+// marca la siguiente misión y aplica el modo sin spoilers
+function markRows(g) {
+  const nx = nextItem(g);
+  for (const row of document.querySelectorAll('#list .row')) {
+    const it = row._it, isNext = nx && it === nx.it;
+    row.classList.toggle('next', !!isNext);
+    const t = row.querySelector('.t');
+    const hid = state.spoil && !it.done && !isNext && !row._shown;
+    t.classList.toggle('hid', hid);
+    t.setAttribute('title', hid ? 'Toca para ver el nombre' : '');
+  }
+}
+function renderDetail(g) {
+  const done = isDone(g);
+  const hero = h('div', { class: 'hero' + (done ? ' done' : ''), id: 'hero' },
+    coverBox(g, done ? h('div', { class: 'stamp' }, 'Completado') : null),
+    heroInfo(g), bar(g));
+  const list = h('div', { class: 'list' + (state.hide ? ' hide' : ''), id: 'list' });
+  let n = 0;
+  g.sections.forEach((s, si) => {
+    const sd = s.items.filter((i) => i.done).length;
+    const sec = h('div', { class: 'sec' + (sd === s.items.length ? ' full' : ''), 'data-si': si },
+      h('h3', {}, s.name, h('span', { class: 'num' }, `${sd} de ${s.items.length}`)));
+    for (const it of s.items) {
+      n++;
+      const row = h('label', { class: 'row' + (it.done ? ' on' : ''), onclick: (e) => {
+          const t = row.querySelector('.t');
+          if (t.classList.contains('hid') && e.target === t) { e.preventDefault(); row._shown = true; t.classList.remove('hid'); }
+        } },
+        h('span', { class: 'n num' }, n),
+        h('span', { class: 't' }, it.t),
+        h('input', { type: 'checkbox', checked: it.done, onchange: (e) => toggle(g, s, si, it, e.target.checked, row) }),
+        h('span', { class: 'ck' }));
+      row._it = it;
+      sec.append(row);
+    }
+    list.append(sec);
+  });
+  const c = counts(g);
+  const foot = h('div', { class: 'foot2' },
+    done ? h('span', { class: 'when' }, 'Terminado el ' + fmtDate(g.completedAt || Date.now())) : null,
+    done ? h('button', { class: 'solid', onclick: () => replay(g) }, 'Jugar de nuevo') : null,
+    h('button', { class: 'link', onclick: () => openGame(g) }, 'Editar'),
+    h('button', { class: 'link red', onclick: () => del(g) }, 'Eliminar'));
+  const hideBtn = c.total && !done ? h('button', { class: 'link', id: 'bHide', onclick: () => { state.hide = !state.hide; saveLocal(); $('#list').classList.toggle('hide', state.hide); $('#bHide').textContent = hideLabel(g); } }, hideLabel(g)) : null;
+  $('#app').replaceChildren(
+    h('div', { class: 'back' },
+      h('button', { class: 'link', onclick: () => back() }, '‹ Mis partidas'),
+      h('button', { class: 'link', onclick: () => openGame(g) }, 'Editar')),
+    h('div', { class: 'detail' }, hero, h('div', {}, hideBtn, list, foot)));
+  markRows(g);
+}
+const hideLabel = (g) => state.hide ? 'Mostrar las hechas' : `Ocultar las hechas (${counts(g).done})`;
+function scrollToNext() {
+  const r = $('#list .row.next');
+  const g = current();
+  if (r && g && counts(g).done) r.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
+}
+function refreshDetail(g) { const y = window.scrollY; renderDetail(g); window.scrollTo(0, y); }
+
+function toggle(g, s, si, it, checked, row) {
+  const before = { done: !checked, at: it.at, completedAt: g.completedAt };
+  it.done = checked; it.at = Date.now();
+  g.touched = Date.now();
+  row.classList.toggle('on', checked);
+  row.classList.remove('just'); void row.offsetWidth;
+  const c = counts(g);
+  let flash = false, finished = false;
+  if (checked) {
+    combo = Date.now() - comboAt < 3500 ? combo + 1 : 1; comboAt = Date.now();
+    row.classList.add('just');
+    if (c.pend === 0) { finished = true; g.completedAt = Date.now(); }
+    else if (s.items.length > 1 && s.items.every((i) => i.done)) flash = true;
+  } else { combo = 0; g.completedAt = null; }
+  save();
+  const undo = { label: 'Deshacer', fn: () => {
+    it.done = before.done; it.at = before.at; g.completedAt = before.completedAt; g.touched = Date.now(); combo = 0;
+    save(); sfx.uncheck(); if (current() === g) refreshDetail(g); else render();
+  } };
+  if (finished) { sfx.game(); renderDetail(g); const st = $('.stamp'); if (st) st.classList.add('go'); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Juego completado', undo); return; }
+  if (!checked) sfx.uncheck(); else if (flash) sfx.section(); else sfx.check(combo);
+  toast((checked ? 'Hecha: ' : 'Pendiente: ') + it.t, undo);
+  // actualizar sin redibujar la lista (mantiene el scroll)
+  const hero = $('#hero');
+  hero.replaceChild(heroInfo(g, { combo: checked ? combo : 0 }), hero.querySelector('.info'));
+  hero.replaceChild(bar(g), hero.querySelector('.bar'));
+  const sec = document.querySelector(`.sec[data-si="${si}"]`);
+  const sd = s.items.filter((i) => i.done).length;
+  sec.classList.toggle('full', sd === s.items.length);
+  sec.querySelector('h3 span').textContent = `${sd} de ${s.items.length}`;
+  if (flash) { sec.classList.remove('flash'); void sec.offsetWidth; sec.classList.add('flash'); }
+  const hb = $('#bHide');
+  if (hb) hb.textContent = hideLabel(g);
+  markRows(g);
+}
+function replay(g) {
+  if (!confirm(`¿Empezar "${g.name}" otra vez? Se desmarcan todas las misiones.`)) return;
+  const now = Date.now();
+  for (const s of g.sections) for (const it of s.items) { it.done = false; it.at = now; }
+  g.runs = (g.runs || 0) + 1; g.completedAt = null; g.touched = now;
+  state.tab = 'play'; save(); render(); window.scrollTo(0, 0); sfx.add(); toast(`Vuelta ${g.runs + 1} empezada`);
+}
+function del(g) {
+  if (!confirm(`¿Eliminar "${g.name}" y su avance?`)) return;
+  state.games = state.games.filter((x) => x !== g);
+  state.deleted[g.id] = Date.now();
+  save(); back(); toast('Juego eliminado');
+}
+
+/* ---------- navegación (el botón atrás del celular funciona) ---------- */
+const current = () => { const m = location.hash.match(/^#j\/(.+)$/); return m ? byId(decodeURIComponent(m[1])) : null; };
+function go(id) { location.hash = 'j/' + encodeURIComponent(id); sfx.pop(); }
+function back() { if (current() && history.length > 1 && back.pushed) history.back(); else { history.replaceState(null, '', location.pathname + location.search); render(); } }
+function render() { const g = current(); if (g) renderDetail(g); else renderHome(); }
+window.addEventListener('hashchange', () => { back.pushed = true; combo = 0; render(); if (current()) scrollToNext(); else window.scrollTo(0, 0); });
+
+/* ---------- biblioteca KM ---------- */
+let LIB = null, libState = 'idle';
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+async function loadLib() {
+  if (libState !== 'idle') return;
+  libState = 'loading'; libHint();
+  try {
+    const r = await fetch(LIB_URL, { cache: 'force-cache' });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    LIB = (d.games || []).filter((x) => x && x.name).map((x) => ({ n: x.name, nn: norm(x.name), a: x.appid || 0, d: x.dur || 0 }));
+    libState = 'ok';
+  } catch (e) { libState = 'fail'; }
+  libHint();
+  if (LIB && $('#dGame').open && $('#gName').value.trim()) $('#gName').dispatchEvent(new Event('input'));
+}
+function libHint() {
+  $('#libHint').textContent = libState === 'ok' ? `Escribe para buscar en tu Biblioteca KM (${LIB.length} juegos). Rellena horas y AppID.`
+    : libState === 'fail' ? 'No se pudo leer la Biblioteca KM. Escribe nombre y horas a mano.'
+    : libState === 'loading' ? 'Cargando Biblioteca KM…' : '';
+}
+
+/* ---------- formulario ---------- */
+let editing = null, formCover = null, prevT = null;
+function updatePreview() {
+  clearTimeout(prevT);
+  prevT = setTimeout(() => {
+    const name = $('#gName').value.trim() || 'Nuevo juego';
+    const g = { id: '_prev', name, appid: parseInt($('#gApp').value, 10) || null, cover: formCover };
+    const el = $('#gPrev');
+    el.style.setProperty('--h', hue(name));
+    el.replaceChildren(genCover(name));
+    resolveCover(g).then((u) => { if (u && $('#gPrev') === el && el.firstChild) { const im = h('img', { alt: '', referrerpolicy: 'no-referrer' }); im.src = u; el.append(im); } });
+    $('#gUpClr').hidden = !formCover;
+  }, 350);
+}
+function openGame(g) {
+  editing = g || null;
+  formCover = g ? g.cover || null : null;
+  $('#dGameTitle').textContent = g ? 'Editar juego' : 'Agregar juego';
+  $('#gName').value = g ? g.name : '';
+  $('#gHours').value = g && g.hours ? g.hours : '';
+  $('#gApp').value = g && g.appid ? g.appid : '';
+  $('#gMis').value = g ? serialize(g) : '';
+  $('#sug').replaceChildren();
+  updatePreview(); libHint(); loadLib();
+  $('#dGame').showModal();
+}
+$('#gCancel').onclick = () => $('#dGame').close();
+$('#gName').addEventListener('input', () => {
+  const q = norm($('#gName').value.trim()), box = $('#sug');
+  box.replaceChildren(); updatePreview();
+  if (q.length < 2 || !LIB) return;
+  for (const x of LIB.filter((x) => x.nn.includes(q)).slice(0, 6)) {
+    box.append(h('button', { type: 'button', onclick: () => {
+      $('#gName').value = x.n;
+      if (x.d) $('#gHours').value = x.d;
+      $('#gApp').value = x.a || '';
+      box.replaceChildren(); updatePreview(); sfx.pop();
+    } }, h('span', {}, x.n), h('small', { class: 'num' }, x.d ? `${fmtH(x.d)} h` : '')));
+  }
+});
+$('#gApp').addEventListener('input', updatePreview);
+$('#gUp').onclick = () => $('#gFile').click();
+$('#gFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { formCover = await resizeImage(f); updatePreview(); } catch (err) { toast('Esa imagen no se pudo leer. Prueba con un JPG o PNG.'); }
+};
+$('#gUpClr').onclick = () => { formCover = null; updatePreview(); };
+$('#gAsk').onclick = () => {
+  const name = $('#gName').value.trim() || '(nombre del juego)', hrs = parseFloat($('#gHours').value);
+  copyText(`Arma el checklist de misiones de "${name}"${hrs > 0 ? ` (unas ${fmtH(hrs)} h de historia)` : ''} para mi seguimiento. ` +
+    'Formato: una misión por línea, y cada sección con una línea que empiece con # (por ejemplo "# Acto 1"). ' +
+    'Solo historia principal y jefes. Sin spoilers. Respóndeme solo con la lista, lista para pegar.', 'Pedido copiado. Pégalo en el chat con Claude.');
+};
+async function copyText(txt, okMsg) {
+  try { await navigator.clipboard.writeText(txt); toast(okMsg); }
+  catch (e) {
+    const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = txt; document.body.append(ta); ta.select();
+    try { document.execCommand('copy'); toast(okMsg); } catch (_) { toast('No se pudo copiar.'); }
+    ta.remove();
+  }
+}
+$('#fGame').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#gName').value.trim();
+  if (!name) return;
+  const hrs = parseFloat($('#gHours').value), app = parseInt($('#gApp').value, 10);
+  const fields = { name, hours: hrs > 0 ? hrs : null, appid: app > 0 ? app : null, cover: formCover, sections: parseMissions($('#gMis').value, editing) };
+  let target;
+  if (editing) {
+    Object.assign(editing, fields, { touched: Date.now() });
+    const c = counts(editing);
+    if (c.total && c.pend === 0) { if (!editing.completedAt) editing.completedAt = Date.now(); } else editing.completedAt = null;
+    target = editing;
+  } else {
+    target = Object.assign({ id: uid(), completedAt: null, runs: 0, touched: Date.now() }, fields);
+    state.games.unshift(target); state.tab = 'play'; sfx.add();
+  }
+  save(); $('#dGame').close();
+  if (current() === target) render(); else go(target.id);
+  toast(editing ? 'Cambios guardados' : 'Juego agregado');
+});
+
+/* ---------- ajustes y respaldo ---------- */
+const exportJSON = () => JSON.stringify({ app: 'seguimiento-km', version: 2, games: state.games }, null, 2);
+function muteLabel() { $('#bMute').textContent = state.mute ? 'Apagado' : 'Encendido'; }
+function spoilLabel() { $('#bSpoil').textContent = state.spoil ? 'Sí' : 'No'; }
+function openData() { muteLabel(); spoilLabel(); syncUI(); $('#dData').showModal(); }
+$('#bSpoil').onclick = () => { state.spoil = !state.spoil; saveLocal(); spoilLabel(); const g = current(); if (g) markRows(g); };
+$('#bMute').onclick = () => { state.mute = !state.mute; saveLocal(); muteLabel(); sfx.pop(); };
+$('#dClose').onclick = () => $('#dData').close();
+$('#xFile').onclick = () => {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  const a = h('a', { href: URL.createObjectURL(new Blob([exportJSON()], { type: 'application/json' })),
+    download: `seguimiento-km-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json` });
+  document.body.append(a); a.click(); a.remove();
+  toast('Archivo exportado');
+};
+$('#xCopy').onclick = () => copyText(exportJSON(), 'JSON copiado');
+$('#iFile').onchange = async (e) => { const f = e.target.files[0]; if (f) $('#iText').value = await f.text(); };
+function cleanGame(x) {
+  if (!x || typeof x.name !== 'string') return null;
+  const sections = sectionsFromJSON(x.sections);
+  if (!sections) return null;
+  const hrs = Number(x.hours), app = Number(x.appid);
+  return {
+    id: typeof x.id === 'string' && x.id ? x.id : uid(), name: x.name.slice(0, 80), hours: hrs > 0 ? hrs : null,
+    appid: app > 0 ? app : null, cover: typeof x.cover === 'string' && /^data:image\//.test(x.cover) ? x.cover : null,
+    completedAt: Number(x.completedAt) || null, runs: Number(x.runs) || 0, touched: Number(x.touched) || 0, sections
+  };
+}
+$('#iGo').onclick = () => {
+  let data;
+  try { data = JSON.parse($('#iText').value); } catch (e) { return toast('El texto no es JSON válido. Revisa que esté completo.'); }
+  const arr = Array.isArray(data) ? data : data && data.games;
+  if (!Array.isArray(arr)) return toast('El JSON no trae una lista "games".');
+  const games = arr.map(cleanGame).filter(Boolean);
+  if (!games.length) return toast('Ningún juego del JSON tiene nombre y misiones.');
+  for (const g of games) {
+    const i = state.games.findIndex((x) => x.id === g.id);
+    if (i >= 0) state.games[i] = g; else state.games.push(g);
+  }
+  save(); render(); $('#iText').value = ''; $('#iFile').value = ''; $('#dData').close(); sfx.add();
+  toast(games.length === 1 ? 'Importado 1 juego' : `Importados ${games.length} juegos`);
+};
+$('#xReset').onclick = () => {
+  if (!confirm('Se borra todo lo actual y vuelve el demo. ¿Seguir?')) return;
+  const deleted = Object.assign({}, state.deleted);
+  for (const g of state.games) deleted[g.id] = Date.now();
+  state = { games: demo(), hide: false, tab: 'play', mute: state.mute, spoil: state.spoil, deleted };
+  save(); $('#dData').close(); back();
+};
+
+/* ---------- sincronización con un Gist privado ---------- */
+// El token vive solo en este navegador (clave aparte). No va en la página, ni en el JSON exportado, ni en el Gist.
+const SKEY = 'km-seguimiento-sync', GFILE = 'seguimiento-km.json', API = 'https://api.github.com';
+let sync = (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })();
+const saveSync = () => { try { localStorage.setItem(SKEY, JSON.stringify(sync)); } catch (e) {} };
+let syncBusy = false, syncAgain = false, syncT = null, syncErr = '';
+function gh(path, opt) {
+  opt = opt || {};
+  return fetch(API + path, Object.assign({}, opt, { cache: 'no-store', headers: Object.assign({
+    Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json' }, opt.body ? { 'Content-Type': 'application/json' } : {}) }))
+    .then(async (r) => {
+      if (r.status === 401) throw new Error('El token no es válido o venció. Crea otro y vuelve a conectar.');
+      if (r.status === 403 || r.status === 404) throw new Error('El token no tiene permiso de gist, o el Gist ya no existe.');
+      if (!r.ok) throw new Error('GitHub respondió ' + r.status + '. Se reintenta en el próximo cambio.');
+      return r.json();
+    });
+}
+const payload = () => ({ app: 'seguimiento-km', version: 2, games: state.games, deleted: state.deleted });
+async function readRemote() {
+  const g = await gh('/gists/' + sync.gist);
+  const f = g.files && g.files[GFILE];
+  if (!f) return { games: [], deleted: {} };
+  let txt = f.content;
+  if (f.truncated) txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+  try { const d = JSON.parse(txt); return { games: Array.isArray(d.games) ? d.games : [], deleted: d.deleted || {} }; }
+  catch (e) { return { games: [], deleted: {} }; }
+}
+function mergeGame(a, b) {
+  const [n, o] = (a.touched || 0) >= (b.touched || 0) ? [a, b] : [b, a];
+  const out = JSON.parse(JSON.stringify(n));
+  const old = new Map();
+  o.sections.forEach((s) => s.items.forEach((it) => old.set(s.name + '|' + it.t, it)));
+  out.sections.forEach((s) => s.items.forEach((it) => {
+    const x = old.get(s.name + '|' + it.t);
+    if (x && (x.at || 0) > (it.at || 0)) { it.done = !!x.done; it.at = x.at; }
+  }));
+  const c = counts(out);
+  out.completedAt = c.total && !c.pend ? (out.completedAt || o.completedAt || Date.now()) : null;
+  if (!out.cover && o.cover) out.cover = o.cover;
+  out.runs = Math.max(n.runs || 0, o.runs || 0);
+  return out;
+}
+function merge(L, R) {
+  const deleted = Object.assign({}, R.deleted);
+  for (const [k, v] of Object.entries(L.deleted || {})) deleted[k] = Math.max(v, deleted[k] || 0);
+  const map = new Map();
+  for (const g of R.games) { const c = cleanGame(g); if (c) { c.art = g.art; c.artKey = g.artKey; map.set(c.id, c); } }
+  for (const g of L.games) map.set(g.id, map.has(g.id) ? mergeGame(g, map.get(g.id)) : g);
+  const games = [...map.values()].filter((g) => !(deleted[g.id] && deleted[g.id] >= (g.touched || 0)));
+  return { games, deleted };
+}
+async function runSync(first) {
+  if (!sync.token || !sync.gist) return;
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true; syncErr = ''; syncUI('Sincronizando…');
+  try {
+    const remote = await readRemote();
+    const before = JSON.stringify(state.games);
+    const m = merge({ games: state.games, deleted: state.deleted }, remote);
+    state.games = m.games; state.deleted = m.deleted;
+    saveLocal();
+    const out = JSON.stringify(payload());
+    if (out !== JSON.stringify({ app: 'seguimiento-km', version: 2, games: remote.games, deleted: remote.deleted })) {
+      await gh('/gists/' + sync.gist, { method: 'PATCH', body: JSON.stringify({ files: { [GFILE]: { content: out } } }) });
+    }
+    sync.last = Date.now(); saveSync();
+    if (JSON.stringify(state.games) !== before && !document.querySelector('dialog[open]')) {
+      const g = current();
+      if (g) refreshDetail(g); else if (location.hash) back(); else render();
+    }
+  } catch (e) {
+    syncErr = e.message || 'Sin conexión. Se reintenta en el próximo cambio.';
+    if (first !== true) toast('No se pudo sincronizar. Revisa Ajustes.');
+  }
+  syncBusy = false; syncUI();
+  if (syncAgain) { syncAgain = false; runSync(); }
+}
+window.syncSoon = () => { if (!sync.token) return; clearTimeout(syncT); syncT = setTimeout(runSync, 2500); };
+function ago(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : 'el ' + fmtDate(t);
+}
+function syncUI(msg) {
+  const on = !!(sync.token && sync.gist);
+  $('#syncOff').hidden = on; $('#syncOn').hidden = !on;
+  const st = $('#sSt');
+  st.classList.toggle('err', !!syncErr && !msg);
+  st.textContent = msg || syncErr || (on ? (sync.last ? 'Sincronizado ' + ago(sync.last) + '.' : 'Conectado.') : '');
+}
+$('#sGo').onclick = async () => {
+  const token = $('#sToken').value.trim();
+  if (!token) return syncUI('Pega el token primero.');
+  sync = { token }; syncErr = ''; syncUI('Buscando tu Gist…');
+  try {
+    let gist = null;
+    for (let page = 1; page <= 5 && !gist; page++) {
+      const list = await gh('/gists?per_page=100&page=' + page);
+      gist = list.find((g) => g.files && g.files[GFILE]);
+      if (list.length < 100) break;
+    }
+    if (gist) {
+      sync.gist = gist.id; saveSync();
+      const remote = await readRemote();
+      if (remote.games.length && confirm(`En la nube hay ${remote.games.length} juegos guardados. ¿Usar esos en este dispositivo?\n\nAceptar: se reemplaza lo de aquí.\nCancelar: se juntan ambos.`)) {
+        state.games = remote.games.map((g) => { const c = cleanGame(g); if (c) { c.art = g.art; c.artKey = g.artKey; } return c; }).filter(Boolean);
+        state.deleted = remote.deleted || {};
+        saveLocal(); render();
+      }
+    } else {
+      const g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Seguimiento KM (avance de juegos)', public: false, files: { [GFILE]: { content: JSON.stringify(payload()) } } }) });
+      sync.gist = g.id; saveSync();
+    }
+    $('#sToken').value = '';
+    await runSync(true);
+    if (!syncErr) toast('Sincronización activada');
+  } catch (e) { sync = {}; saveSync(); syncErr = e.message || 'No se pudo conectar. Revisa tu conexión.'; syncUI(); }
+};
+$('#sNow').onclick = () => runSync();
+$('#sOff').onclick = () => {
+  if (!confirm('Este dispositivo deja de sincronizar. Tu avance queda aquí y en el Gist. ¿Seguir?')) return;
+  sync = {}; saveSync(); syncErr = ''; syncUI(); toast('Sincronización desactivada');
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') runSync(true); });
+
+/* ---------- app instalable y sin conexión ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+load();
+render();
+if (current()) scrollToNext();
+runSync(true);
+})();
+</script>
+</body>
+</html>
