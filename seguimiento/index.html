@@ -965,7 +965,13 @@ $('#sOff').onclick = () => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') runSync(true); });
 
 /* ---------- app instalable y sin conexión ---------- */
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  // cuando se instala una versión nueva, recargar una vez para mostrarla
+  let reloaded = false;
+  const hadCtl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
+}
 
 load();
 render();
