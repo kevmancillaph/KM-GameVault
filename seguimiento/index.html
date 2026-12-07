@@ -222,7 +222,7 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
   </div>
   <p class="hint">Reemplaza los juegos con el mismo id y agrega los nuevos. No borra los demás.</p>
   <div class="btns">
-    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 18:30</span>
+    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 19:00</span>
     <button class="link red" id="xReset" style="">Volver al demo</button>
     <button class="ghost" id="dClose">Cerrar</button>
   </div>
@@ -321,7 +321,8 @@ function fmtT(n) {
 }
 function remaining(g, c) {
   if (!g.hours || !c.total || !c.pend) return null;
-  return Math.max(0.5, Math.round((g.hours * c.pend / c.total) * 2) / 2);
+  if (!c.done) return g.hours;
+  return Math.max(5 / 60, Math.round((g.hours * c.pend / c.total) * 12) / 12); // redondeo a 5 min
 }
 const hue = (name) => { let x = 0; for (const c of name) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
 const fmtDate = (t) => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -392,6 +393,7 @@ const steamTall = (id) => [
 ];
 const steamWide = (id) => [`https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`];
 async function wikiCover(name) {
+  if (name.trim().length < 3) return null;
   const q = name.replace(/[™®©]/g, '').replace(/\s*[-–:]\s*(full clip|master collection|definitive|remastered|game of the year|goty|complete)\b.*$/i, '').trim();
   for (const lang of ['en', 'es']) {
     try {
@@ -400,7 +402,9 @@ async function wikiCover(name) {
       const r = await fetch(u);
       if (!r.ok) continue;
       const d = await r.json();
-      const pages = Object.values((d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index);
+      const key = norm(q).split(/[^a-z0-9]+/).filter((w) => w.length > 2)[0] || norm(q);
+      const pages = Object.values((d.query && d.query.pages) || {}).sort((a, b) => a.index - b.index)
+        .filter((p) => norm(p.title || '').includes(key));
       // primero imágenes verticales (portadas); la URL trae parámetros, así que se revisa solo la ruta
       const imgs = pages.map((p) => p.original).filter((o) => o && /\.(jpe?g|png|webp)$/i.test(new URL(o.source).pathname));
       imgs.sort((a, b) => (b.height >= b.width * 1.05) - (a.height >= a.width * 1.05));
@@ -715,7 +719,7 @@ function updatePreview() {
     const el = $('#gPrev');
     el.style.setProperty('--h', hue(name));
     el.replaceChildren(genCover(name));
-    resolveCover(g).then((u) => { if (u && $('#gPrev') === el && el.firstChild) { const im = h('img', { alt: '', referrerpolicy: 'no-referrer' }); im.src = u; el.append(im); } });
+    (name === 'Nuevo juego' && !g.appid && !formCover ? Promise.resolve(null) : resolveCover(g)).then((u) => { if (u && $('#gPrev') === el && el.firstChild) { const im = h('img', { alt: '', referrerpolicy: 'no-referrer' }); im.src = u; el.append(im); } });
     $('#gUpClr').hidden = !formCover;
   }, 350);
 }
