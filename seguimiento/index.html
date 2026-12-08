@@ -222,7 +222,7 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
   </div>
   <p class="hint">Reemplaza los juegos con el mismo id y agrega los nuevos. No borra los demás.</p>
   <div class="btns">
-    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 22:45</span>
+    <span class="hint" style="margin:0 auto 0 0">Versión 8 dic, 02:45</span>
     <button class="link red" id="xReset" style="">Volver al demo</button>
     <button class="ghost" id="dClose">Cerrar</button>
   </div>
@@ -999,16 +999,20 @@ async function fromLibrary() {
   const CATV = CAT.v || 1, LIST = CAT.games || CAT;
   const DEMO_APPS = [2131640, 501590, 10150];
   const fill = (g, id) => {
-    if (!LIST[id] || (g.cat || 0) >= CATV) return false;
+    const ent = LIST[id];
+    if (!ent) return false;
+    // una entrada puede traer su propia versión: { v, t } (para corregir un solo juego)
+    const txt = typeof ent === 'string' ? ent : ent.t, ev = typeof ent === 'string' ? CATV : ent.v;
+    if ((g.cat || 0) >= ev) return false;
     // solo se reemplaza lo que vino de aquí (o del demo); nunca una lista escrita por ti
     if (g.sections.length && !g.cat && !DEMO_APPS.includes(g.appid)) return false;
-    const neu = parseMissions(LIST[id]);
+    const neu = parseMissions(txt);
     const oldI = g.sections.flatMap((s) => s.items), newI = neu.flatMap((s) => s.items);
     if (oldI.some((i) => i.done)) {
-      if (oldI.length !== newI.length) { g.cat = CATV; return true; }
+      if (oldI.length !== newI.length) { g.cat = ev; return true; }
       newI.forEach((it, i) => { it.done = oldI[i].done; if (oldI[i].at) it.at = oldI[i].at; });
     }
-    g.sections = neu; g.cat = CATV; return true;
+    g.sections = neu; g.cat = ev; return true;
   };
   const st = {};
   try {
