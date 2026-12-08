@@ -222,7 +222,7 @@ input[type=password]{width:100%;background:var(--wall);color:var(--ink);border:1
   </div>
   <p class="hint">Reemplaza los juegos con el mismo id y agrega los nuevos. No borra los demás.</p>
   <div class="btns">
-    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 20:15</span>
+    <span class="hint" style="margin:0 auto 0 0">Versión 7 dic, 22:45</span>
     <button class="link red" id="xReset" style="">Volver al demo</button>
     <button class="ghost" id="dClose">Cerrar</button>
   </div>
@@ -277,12 +277,7 @@ function demo() {
       'The Door in The Wall', 'First and Last Things', 'The First Monster', 'Making The Future', 'Children of Blacklight', 'Men Like Gods',
       'A Dream of Armageddon', 'The Word Set Free', 'Things to Come', 'On Instinct', 'Shock and Awe', 'The Last Man', 'Two Tickets', 'One Thousand Suns'
     ]]]),
-    g("Uncharted: Drake's Fortune", 8.5, null, [['Capítulos', [
-      '1 · Ambushed', '2 · The Search for El Dorado', '3 · A Surprising Find', '4 · Plane-wrecked', '5 · The Fortress', '6 · Unlocking the Past',
-      '7 · Out of the Frying Pan', '8 · The Drowned City', '9 · To the Tower', '10 · The Customs House', '11 · Trapped', '12 · Heading Upriver',
-      '13 · Sanctuary', '14 · Going Underground', '15 · On the Trail of the Treasure', '16 · The Treasure Vault', '17 · The Heart of the Vault',
-      '18 · The Bunker', '19 · Unwelcome Guests', '20 · Race to the Rescue', '21 · Gold and Bones', '22 · Showdown'
-    ]]])
+    g("Uncharted: Drake's Fortune", 8.5, null, [['Capítulos', ['1 · Emboscada', '2 · En busca de El Dorado', '3 · Un hallazgo sorprendente', '4 · Avión estrellado', '5 · La fortaleza', '6 · Desvelando el pasado', '7 · De la sartén al fuego', '8 · La ciudad sumergida', '9 · Hacia la torre', '10 · La aduana', '11 · Atrapados', '12 · Río arriba', '13 · El santuario', '14 · Bajo tierra', '15 · Tras la pista del tesoro', '16 · La cámara del tesoro', '17 · El corazón de la cámara', '18 · El búnker', '19 · Invitados indeseados', '20 · Carrera al rescate', '21 · Oro y huesos', '22 · Enfrentamiento final']]])
   ];
 }
 
@@ -1048,6 +1043,16 @@ async function fromLibrary() {
     fill(ng, x.i);
     state.games.push(ng);
     added++;
+  }
+  for (const g of state.games) if (!g.libId && LIST['n:' + norm(g.name).replace(/[^a-z0-9' ]/g, '')]) {
+    const k = 'n:' + norm(g.name).replace(/[^a-z0-9' ]/g, '');
+    if ((g.cat || 0) < CATV && (g.cat || g.id.length === 7)) {
+      const neu = parseMissions(LIST[k]);
+      const oldI = g.sections.flatMap((s) => s.items), newI = neu.flatMap((s) => s.items);
+      if (oldI.length === newI.length) newI.forEach((it, i) => { it.done = oldI[i].done; if (oldI[i].at) it.at = oldI[i].at; });
+      if (!oldI.some((i) => i.done) || oldI.length === newI.length) g.sections = neu;
+      g.cat = CATV; changed = true;
+    }
   }
   if (!added && !changed) return;
   save();
